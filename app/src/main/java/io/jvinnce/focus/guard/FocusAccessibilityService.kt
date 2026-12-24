@@ -34,6 +34,8 @@ class FocusAccessibilityService : AccessibilityService() {
 
     private var watchingContent = false
     private var contentCheckPending = false
+    private var hiddenCheckPending = false
+    private var lastHiddenTitles = emptyList<String>()
     private var lastToastAt = 0L
     private var lastGuardAt = 0L
 
@@ -48,6 +50,7 @@ class FocusAccessibilityService : AccessibilityService() {
 
     override fun onAccessibilityEvent(event: AccessibilityEvent) {
         if (!::state.isInitialized) return
+        if (event.eventType == AccessibilityEvent.TYPE_WINDOWS_CHANGED) return checkHiddenSoon()
         val pkg = event.packageName?.toString() ?: return
         when (event.eventType) {
             AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED -> onWindow(pkg, event)
@@ -134,6 +137,20 @@ class FocusAccessibilityService : AccessibilityService() {
         }, 200)
     }
 
+    /** Pages with hidden content send no events of their own, only a change in the list of windows. */
+    private fun checkHiddenSoon() {
+        if (hiddenCheckPending) return
+        hiddenCheckPending = true
+        handler.postDelayed({
+            hiddenCheckPending = false
+            val titles = hiddenTitles()
+            if (titles.isNotEmpty() && titles != lastHiddenTitles)
+                WindowLog.add(WindowLog.Entry(System.currentTimeMillis(), Packages.HIDDEN, "", titles.joinToString(" / "), "content hidden by Android"))
+            lastHiddenTitles = titles
+            checkGuard(Packages.HIDDEN, "", "")
+        }, 200)
+    }
+
     private fun checkGuard(pkg: String, eventClass: String, eventTitle: String) {
         // Several checks are queued per window. Give the last action time to finish, or a second "back"
         // would land on whatever is underneath.
@@ -163,7 +180,15 @@ class FocusAccessibilityService : AccessibilityService() {
         return if (stillOff) setOf(repair) else emptySet()
     }
 
+    private fun hiddenTitles(): List<String> =
+        windows.filter { it.type == AccessibilityWindowInfo.TYPE_APPLICATION && it.root == null }
+            .mapNotNull { it.title?.toString() }
+
     private fun snapshot(pkg: String, eventClass: String, eventTitle: String): WindowSnapshot? {
+        if (pkg == Packages.HIDDEN) {
+            val hidden = hiddenTitles()
+            return if (hidden.isEmpty()) null else WindowSnapshot(pkg, titles = hidden)
+        }
         val texts = LinkedHashSet<String>()
         val titles = LinkedHashSet<String>()
         var found = false
@@ -208,6 +233,7 @@ class FocusAccessibilityService : AccessibilityService() {
         if (enabled == watchingContent) return
         val info: AccessibilityServiceInfo = serviceInfo ?: return
         info.eventTypes = AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED or
+                AccessibilityEvent.TYPE_WINDOWS_CHANGED or
                 (if (enabled) AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED else 0)
         serviceInfo = info
         watchingContent = enabled

@@ -138,14 +138,14 @@ class FocusDeviceTest {
             "developer options" to Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS),
             "notification access" to Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS),
             "notification access detail" to Requirement.NOTIFICATIONS.intent(context)!!,
-            "device admin" to Intent(DevicePolicyManager.ACTION_ADD_DEVICE_ADMIN)
-                .putExtra(DevicePolicyManager.EXTRA_DEVICE_ADMIN, FocusDeviceAdmin.component(context)),
+            DEVICE_ADMIN to deviceAdminPage(),
             "default home app" to Intent(Settings.ACTION_HOME_SETTINGS),
             "uninstall" to Intent(Intent.ACTION_DELETE, app),
         )
         val stillOpen = pages.filter { (name, intent) ->
             shell("settings put global development_settings_enabled 1")
-            start(intent)
+            // The device admin page refuses to open as a new task
+            if (name == DEVICE_ADMIN) homeActivity().startActivity(intent) else start(intent)
             val opened = eventually(6_000) { front() != context.packageName || WindowLog.newestFirst().any { it.outcome.startsWith("guard") } }
             val closed = eventually(6_000) { front() == context.packageName }
             screenshot("guard-$name")
@@ -154,9 +154,9 @@ class FocusDeviceTest {
             device.pressHome()
             SystemClock.sleep(1_200)
             WindowLog.clear()
-            !closed
+            !opened || !closed
         }.keys
-        assertEquals("pages that stayed open", emptySet<String>(), stillOpen)
+        assertEquals("pages that stayed open or never opened", emptySet<String>(), stillOpen)
         assertTrue(FocusDeviceAdmin.isActive(context))
     }
 
@@ -317,6 +317,13 @@ class FocusDeviceTest {
         device.takeScreenshot(output("$name.png"), 0.4f, 80)
     }
 
+    /** What Settings opens from its list of device admin apps, with the "Deactivate" button. */
+    private fun deviceAdminPage(): Intent {
+        val page = context.packageManager.resolveActivity(Intent(DevicePolicyManager.ACTION_ADD_DEVICE_ADMIN), 0)!!.activityInfo
+        return Intent().setClassName(page.packageName, page.name)
+            .putExtra(DevicePolicyManager.EXTRA_DEVICE_ADMIN, FocusDeviceAdmin.component(context))
+    }
+
     private fun logWhatTheGuardSaw(page: String) {
         val service = FocusAccessibilityService.instance!!
         Log.w(TAG, "$page stayed open. In front: ${front()}, repair: ${state.currentRepair()}")
@@ -338,5 +345,6 @@ class FocusDeviceTest {
 
     private companion object {
         const val TAG = "FocusTest"
+        const val DEVICE_ADMIN = "device admin"
     }
 }

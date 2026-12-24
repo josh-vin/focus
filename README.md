@@ -74,6 +74,8 @@ Things that work less than perfectly:
 
 - The guard reads on-screen text, and most rules know only English. On a phone in another language, most pages won't be recognized. See the next section.
 - Android shows a notification before Focus can remove it, so a blocked app may still buzz or flash briefly. Ongoing notifications, such as music or navigation, can't be removed.
+- Android 14 and later hide the content of some pages, mainly permissions and default apps, from Focus. It can recognize those only by their title. The default home page has its own title, so it closes. Focus's own permission page doesn't, so SMS permission can be taken away there, and alerts then go through ntfy.
+- An app that hides its whole window from accessibility services in the same way may not be blocked.
 - A guarded page is visible for a moment before it closes.
 - An approved social app needs its own domains, so those are unblocked while it's allowed. DNS can't tell apps apart, so a browser can reach them too. The table is in [`AppDomains.kt`](app/src/main/java/io/jvinnce/focus/core/AppDomains.kt).
 - DNS goes to 1.1.1.1 and 9.9.9.9. On a network that blocks both, websites won't load.

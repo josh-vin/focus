@@ -32,7 +32,7 @@ data class GuardRule(
 
 enum class Repair { ADMIN, NOTIFICATIONS, VPN, HOME }
 
-private object Packages {
+internal object Packages {
     val SETTINGS = setOf(
         "com.android.settings",
         "com.samsung.accessibility", // Samsung keeps accessibility pages in their own app
@@ -47,6 +47,12 @@ private object Packages {
         "com.google.android.packageinstaller",
         "com.samsung.android.packageinstaller",
     )
+
+    /**
+     * Stands for any window whose content Android hides from us. Since Android 14 that includes the
+     * default app pages. Only `title:` patterns can match these.
+     */
+    const val HIDDEN = "(hidden)"
     val VPN_DIALOGS = setOf("com.android.vpndialogs")
     val CHROMIUM_BROWSERS = setOf(
         "com.android.chrome", "com.chrome.beta", "com.chrome.dev", "com.chrome.canary",
@@ -180,7 +186,7 @@ object GuardRules {
         ),
         GuardRule(
             id = "default-home",
-            packages = PERMISSIONS + SETTINGS,
+            packages = PERMISSIONS + SETTINGS + Packages.HIDDEN,
             classes = listOf("HomeSettingsActivity"),
             text = listOf(
                 // The page title, its explanation, or another launcher asking to become the default
