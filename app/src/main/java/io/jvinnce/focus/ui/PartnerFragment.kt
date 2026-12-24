@@ -59,18 +59,25 @@ class PartnerFragment : Screen() {
     private var phone = ""
     private var code = ""
     private var replacing = false
+    private var expired = false
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
         phone = state.partnerPhone
         secureWindow(true)
         // Recreated by the system: the code that opened this no longer counts
-        if (savedInstanceState != null) close()
+        if (savedInstanceState != null) expired = true
     }
 
+    // Transactions are not allowed while stopping, so the page closes as it would come back
     override fun onStop() {
         super.onStop()
-        if (isAdded && !isStateSaved) close()
+        expired = true
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (expired) close()
     }
 
     override fun onDestroyView() {
@@ -79,6 +86,7 @@ class PartnerFragment : Screen() {
     }
 
     override fun LinearLayout.build() {
+        if (expired) return
         heading("Partner")
         note("This page closes when you leave it.")
 
