@@ -7,6 +7,7 @@ import android.content.Intent
 import android.net.Uri
 import android.os.SystemClock
 import android.provider.Settings
+import android.util.Log
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
@@ -148,7 +149,8 @@ class FocusDeviceTest {
             val opened = eventually(6_000) { front() != context.packageName || WindowLog.newestFirst().any { it.outcome.startsWith("guard") } }
             val closed = eventually(6_000) { front() == context.packageName }
             screenshot("guard-$name")
-            if (!opened) println("never opened: $name")
+            if (!opened) Log.w(TAG, "$name never opened")
+            if (!closed) logWhatTheGuardSaw(name)
             device.pressHome()
             SystemClock.sleep(1_200)
             WindowLog.clear()
@@ -315,6 +317,14 @@ class FocusDeviceTest {
         device.takeScreenshot(output("$name.png"), 0.4f, 80)
     }
 
+    private fun logWhatTheGuardSaw(page: String) {
+        val service = FocusAccessibilityService.instance!!
+        Log.w(TAG, "$page stayed open. In front: ${front()}, repair: ${state.currentRepair()}")
+        for (window in service.windows)
+            Log.w(TAG, "window type=${window.type} title=${window.title} root=${window.root?.packageName} children=${window.root?.childCount}")
+        for (entry in WindowLog.newestFirst().take(12)) Log.w(TAG, WindowLog.format(entry).replace('\n', ' '))
+    }
+
     private fun waitFor(what: String, condition: () -> Boolean) = assertTrue("Timed out waiting for $what", eventually(10_000, condition))
 
     private fun eventually(timeoutMs: Long, condition: () -> Boolean): Boolean {
@@ -324,5 +334,9 @@ class FocusDeviceTest {
             SystemClock.sleep(150)
         }
         return condition()
+    }
+
+    private companion object {
+        const val TAG = "FocusTest"
     }
 }

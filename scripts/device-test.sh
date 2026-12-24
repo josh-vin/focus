@@ -28,6 +28,8 @@ adb shell dumpsys accessibility > "$OUT/accessibility.txt"
 grep -q '^OK (' "$OUT/result.txt" && exit 0
 echo "---- accessibility ----"
 head -60 "$OUT/accessibility.txt"
+echo "---- test notes ----"
+grep -E "FocusTest|FocusVpn|Focus.*W " "$OUT/logcat.txt" | head -100
 echo "---- log ----"
 grep -E "io.jvinnce.focus|AccessibilityManager|AndroidRuntime|FATAL" "$OUT/logcat.txt" | head -400
 echo "---- last windows ----"

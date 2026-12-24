@@ -10,6 +10,7 @@ import android.content.pm.ServiceInfo
 import android.net.VpnService
 import android.os.Build
 import android.os.ParcelFileDescriptor
+import android.os.SystemClock
 import android.system.Os
 import android.system.OsConstants
 import android.system.StructPollfd
@@ -62,7 +63,9 @@ class FocusVpnService : VpnService() {
 
     private fun run() {
         try {
+            val startedAt = SystemClock.elapsedRealtime()
             val filter = loadFilter()
+            Log.i(TAG, "Blocklist loaded in ${SystemClock.elapsedRealtime() - startedAt} ms")
             val descriptor = establish() ?: return // consent was taken away; the heartbeat reports it
             tunnel = descriptor
             isRunning = true
