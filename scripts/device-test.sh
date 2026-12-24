@@ -23,5 +23,13 @@ timeout 1200 adb shell am instrument -w --no-window-animation \
   "$PKG.test/androidx.test.runner.AndroidJUnitRunner" | tee "$OUT/result.txt"
 adb logcat -d > "$OUT/logcat.txt"
 adb exec-out run-as "$PKG" tar c -C files test-output 2>/dev/null | tar x -C "$OUT" 2>/dev/null
+adb shell dumpsys accessibility > "$OUT/accessibility.txt"
 
-grep -q '^OK (' "$OUT/result.txt"
+grep -q '^OK (' "$OUT/result.txt" && exit 0
+echo "---- accessibility ----"
+head -60 "$OUT/accessibility.txt"
+echo "---- log ----"
+grep -E "io.jvinnce.focus|AccessibilityManager|AndroidRuntime|FATAL" "$OUT/logcat.txt" | head -400
+echo "---- last windows ----"
+for f in "$OUT"/test-output/windows-*.txt; do echo "== $f"; head -c 3000 "$f"; done
+exit 1

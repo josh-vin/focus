@@ -9,6 +9,8 @@ import android.os.SystemClock
 import android.provider.Settings
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
+import androidx.test.runner.lifecycle.Stage
 import androidx.test.uiautomator.Configurator
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.Direction
@@ -70,7 +72,7 @@ class FocusDeviceTest {
         state.allowedApps = listOf(clock)
         state.notificationApps = emptySet()
         state.phase = Phase.ACTIVE
-        waitFor("accessibility service") { FocusAccessibilityService.instance != null }
+        connectAccessibilityService()
         waitFor("notification listener") { FocusNotificationListener.isConnected }
         FocusVpnService.start(context)
         waitFor("DNS filter") { FocusVpnService.isRunning }
@@ -212,9 +214,7 @@ class FocusDeviceTest {
     @Test
     fun screensLookRight() {
         screenshot("home")
-        val activity = instrumentation.startActivitySync(
-            Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        ) as MainActivity
+        val activity = homeActivity()
         val screens = mapOf(
             "settings" to SettingsFragment(),
             "status" to StatusFragment(),
@@ -237,6 +237,30 @@ class FocusDeviceTest {
     }
 
     // ---- Helpers ----
+
+    /** Starting a test run force-stops Focus, and newer Android versions then leave its service unbound until it is switched on again. */
+    private fun connectAccessibilityService() {
+        if (eventually(3_000) { FocusAccessibilityService.instance != null }) return
+        val service = "${context.packageName}/${FocusAccessibilityService::class.java.name}"
+        shell("settings delete secure enabled_accessibility_services")
+        SystemClock.sleep(500)
+        shell("settings put secure enabled_accessibility_services $service")
+        shell("settings put secure accessibility_enabled 1")
+        waitFor("accessibility service") { FocusAccessibilityService.instance != null }
+    }
+
+    /** Focus is the home app, so its one activity is already running and cannot be launched afresh. */
+    private fun homeActivity(): MainActivity {
+        var activity: MainActivity? = null
+        waitFor("our activity") {
+            instrumentation.runOnMainSync {
+                activity = ActivityLifecycleMonitorRegistry.getInstance()
+                    .getActivitiesInStage(Stage.RESUMED).filterIsInstance<MainActivity>().firstOrNull()
+            }
+            activity != null
+        }
+        return activity!!
+    }
 
     /** Each code works once, so step the counter back instead of waiting 30 seconds between tests. */
     private fun approve(approval: Approval): CodeGate.Result {
