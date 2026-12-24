@@ -158,6 +158,8 @@ Android accepts an update only if it is signed with the same key as the installe
 git tag v0.1.1 && git push origin v0.1.1
 ```
 
+Or on GitHub: **Releases → Draft a new release**, type the new tag, choose `main`, and publish.
+
 The [Release workflow](.github/workflows/release.yml) builds and signs the APK and attaches it to a GitHub Release, where Obtainium finds it. The version comes from the tag, which has to look like `v1.2.3`. If a release failed because a secret was missing, add the secret and re-run the failed job under **Actions**.
 
 ## License and credits

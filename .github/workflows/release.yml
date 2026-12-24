@@ -62,5 +62,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           sha256sum "focus-$FOCUS_VERSION.apk" > "focus-$FOCUS_VERSION.apk.sha256"
-          gh release create "$FOCUS_VERSION" "focus-$FOCUS_VERSION.apk" "focus-$FOCUS_VERSION.apk.sha256" \
-            --verify-tag --generate-notes --title "Focus $FOCUS_VERSION"
+          # A release made on the website exists already, together with its tag
+          gh release view "$FOCUS_VERSION" > /dev/null 2>&1 ||
+            gh release create "$FOCUS_VERSION" --verify-tag --generate-notes --title "Focus $FOCUS_VERSION"
+          gh release upload "$FOCUS_VERSION" "focus-$FOCUS_VERSION.apk" "focus-$FOCUS_VERSION.apk.sha256" --clobber
