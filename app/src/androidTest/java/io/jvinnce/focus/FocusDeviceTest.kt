@@ -75,6 +75,7 @@ class FocusDeviceTest {
         state.phase = Phase.ACTIVE
         connectAccessibilityService()
         waitFor("notification listener") { FocusNotificationListener.isConnected }
+        grantVpnConsent()
         FocusVpnService.start(context)
         waitFor("DNS filter") { FocusVpnService.isRunning }
         device.pressHome()
@@ -249,6 +250,14 @@ class FocusDeviceTest {
         shell("settings put secure enabled_accessibility_services $service")
         shell("settings put secure accessibility_enabled 1")
         waitFor("accessibility service") { FocusAccessibilityService.instance != null }
+    }
+
+    /** The script grants this too, but a freshly booted emulator sometimes loses it. */
+    private fun grantVpnConsent() {
+        if (Requirement.VPN.isMet(context)) return
+        Log.w(TAG, "No VPN consent: ${shell("appops get ${context.packageName} ACTIVATE_VPN").trim()}")
+        shell("appops set ${context.packageName} ACTIVATE_VPN allow")
+        waitFor("VPN consent") { Requirement.VPN.isMet(context) }
     }
 
     /** Focus is the home app, so its one activity is already running and cannot be launched afresh. */

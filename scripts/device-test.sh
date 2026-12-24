@@ -13,6 +13,7 @@ adb install -r -t app/build/outputs/apk/androidTest/debug/app-debug-androidTest.
 adb shell dpm set-active-admin --user 0 "$PKG/.guard.FocusDeviceAdmin"
 adb shell cmd notification allow_listener "$PKG/$PKG.notify.FocusNotificationListener"
 adb shell appops set "$PKG" ACTIVATE_VPN allow
+adb shell appops get "$PKG" ACTIVATE_VPN
 adb shell cmd role add-role-holder android.app.role.HOME "$PKG"
 adb shell dumpsys deviceidle whitelist "+$PKG"
 adb shell settings put secure enabled_accessibility_services "$PKG/$PKG.guard.FocusAccessibilityService"
@@ -25,11 +26,12 @@ adb logcat -d > "$OUT/logcat.txt"
 adb exec-out run-as "$PKG" tar c -C files test-output 2>/dev/null | tar x -C "$OUT" 2>/dev/null
 adb shell dumpsys accessibility > "$OUT/accessibility.txt"
 
+echo "---- test notes ----"
+grep -E "FocusTest|FocusVpn|Focus.*W " "$OUT/logcat.txt" | head -100
+
 grep -q '^OK (' "$OUT/result.txt" && exit 0
 echo "---- accessibility ----"
 head -60 "$OUT/accessibility.txt"
-echo "---- test notes ----"
-grep -E "FocusTest|FocusVpn|Focus.*W " "$OUT/logcat.txt" | head -100
 echo "---- log ----"
 grep -E "io.jvinnce.focus|AccessibilityManager|AndroidRuntime|FATAL" "$OUT/logcat.txt" | head -400
 echo "---- last windows ----"

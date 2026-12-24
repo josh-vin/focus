@@ -81,7 +81,10 @@ class FocusVpnService : VpnService() {
 
     private fun establish(): ParcelFileDescriptor? {
         // Also makes us the current VPN app. Without that, establish() fails even with consent.
-        if (prepare(this) != null) return null
+        if (prepare(this) != null) {
+            Log.w(TAG, "No consent for the VPN")
+            return null
+        }
         val builder = Builder()
             .setSession(getString(R.string.app_name))
             .addAddress(TUNNEL_ADDRESS, 32)
