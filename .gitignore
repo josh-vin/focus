@@ -16,3 +16,8 @@
 .externalNativeBuild
 .cxx
 google-services.json
+*.keystore
+*.apk
+build/
+.kotlin/
+device-test-output/

@@ -1,0 +1,10 @@
+# Domains that stay reachable even when the blocklist has them. An entry covers its subdomains.
+# This cannot unblock an entry in doh_servers.txt.
+# Social apps do not belong here: see AppDomains.kt, which unblocks them only while they are allowed.
+
+# Partner alerts
+ntfy.sh
+
+# Connectivity checks
+connectivitycheck.gstatic.com
+connectivitycheck.android.com

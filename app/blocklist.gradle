@@ -1,0 +1,46 @@
+// Downloads the StevenBlack hosts file when the app is built and bundles it as assets/blocklist.txt.
+// Pin a commit with -PblocklistRef=<commit> for a repeatable build.
+
+abstract class BlocklistTask extends DefaultTask {
+    @Input
+    abstract Property<String> getUrl()
+
+    @OutputDirectory
+    abstract DirectoryProperty getOutputDir()
+
+    @TaskAction
+    void run() {
+        def connection = new URL(url.get()).openConnection()
+        connection.connectTimeout = 30_000
+        connection.readTimeout = 60_000
+        def domains = new TreeSet<String>()
+        connection.inputStream.withReader('UTF-8') { reader ->
+            reader.eachLine { line ->
+                def fields = line.split('#', 2)[0].trim().split(/\s+/)
+                if (fields.length < 2 || fields[0] != '0.0.0.0') return
+                def domain = fields[1].toLowerCase(Locale.ROOT)
+                // Single labels and IP addresses would match far too much, or nothing
+                if (domain ==~ /([a-z0-9_-]+\.)+[a-z][a-z0-9-]*/) domains.add(domain)
+            }
+        }
+        // A changed format or a cut-off download must not produce an app that blocks nothing
+        if (domains.size() < 100_000) throw new GradleException("Only ${domains.size()} domains in ${url.get()}")
+        for (mustBlock in ['instagram.com', 'facebook.com', 'tiktok.com'])
+            if (!domains.contains(mustBlock)) throw new GradleException("The social list seems to be missing: no $mustBlock")
+        def file = outputDir.file('blocklist.txt').get().asFile
+        file.setText(domains.join('\n') + '\n', 'UTF-8')
+        logger.lifecycle("Blocklist: ${domains.size()} domains")
+    }
+}
+
+def blocklistRef = (findProperty('blocklistRef') ?: 'master').toString()
+def blocklistTask = tasks.register('downloadBlocklist', BlocklistTask) {
+    url = "https://raw.githubusercontent.com/StevenBlack/hosts/$blocklistRef/alternates/fakenews-gambling-porn-social/hosts"
+    outputDir = layout.buildDirectory.dir('blocklist')
+}
+
+androidComponents {
+    onVariants(selector().all()) { variant ->
+        variant.sources.assets.addGeneratedSourceDirectory(blocklistTask) { it.outputDir }
+    }
+}

@@ -1,8 +1,25 @@
 apply plugin: 'com.android.application'
 apply plugin: 'kotlin-android'
+apply from: 'blocklist.gradle'
+
+// Set by the release workflow from the tag. v1.2.3 becomes 1.2.3 and 10203.
+def releaseVersion = (System.getenv('FOCUS_VERSION') ?: '0.1.0').replaceFirst(/^v/, '')
+def versionParts = (releaseVersion =~ /^(\d+)\.(\d+)\.(\d+)/)
+if (!versionParts.find()) throw new GradleException("FOCUS_VERSION must look like 1.2.3, got '$releaseVersion'")
+def releaseCode = versionParts.group(1).toInteger() * 10000 + versionParts.group(2).toInteger() * 100 + versionParts.group(3).toInteger()
 
 android {
-    compileSdk 36
+    namespace 'io.jvinnce.focus'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId "io.jvinnce.focus"
+        minSdk 26
+        targetSdk 35
+        versionCode releaseCode
+        versionName releaseVersion
+        testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
+    }
 
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
@@ -13,60 +30,56 @@ android {
         jvmTarget = JavaVersion.VERSION_17.toString()
     }
 
-    defaultConfig {
-        applicationId "app.olauncher"
-        minSdkVersion 24
-        targetSdkVersion 36
-        versionCode 117
-        versionName "v6.11.5"
-
-        resourceConfigurations += ["en", "ar", "cs", "da", "de", "el", "es-rES", "es-rUS", "fa", "fi", "fr", "iw", "hi", "hr", "hu", "in", "it", "ja", "ko", "nb", "nl", "pl", "pt-rBR", "ro", "ru-rRU", "sv", "th", "tr", "uk", "vi", "zh", "zh-rTW"]
-        testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
+    signingConfigs {
+        release {
+            def keystore = System.getenv('FOCUS_KEYSTORE_FILE')
+            if (keystore) {
+                storeFile file(keystore)
+                storePassword System.getenv('FOCUS_KEYSTORE_PASSWORD')
+                keyAlias System.getenv('FOCUS_KEY_ALIAS')
+                keyPassword System.getenv('FOCUS_KEY_PASSWORD')
+            }
+        }
     }
 
     buildTypes {
         release {
-            debuggable false
             minifyEnabled true
+            shrinkResources true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
-        }
-        debug {
-            debuggable true
-            minifyEnabled false
-            applicationIdSuffix ".debug"
-            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            // Without a keystore, assembleRelease produces an unsigned APK
+            if (System.getenv('FOCUS_KEYSTORE_FILE')) signingConfig signingConfigs.release
         }
     }
+
     buildFeatures {
         viewBinding = true
         buildConfig = true
     }
+
     dependenciesInfo {
         includeInApk = false
-        includeInBundle = true
     }
-    namespace 'app.olauncher'
+
+    lint {
+        // Screens are written in Kotlin and English only
+        disable 'SetTextI18n'
+        abortOnError true
+    }
 }
 
 dependencies {
-    implementation fileTree(dir: "libs", include: ["*.jar"])
     implementation libs.kotlin.stdlib
     implementation libs.core.ktx
     implementation libs.appcompat
-    implementation libs.recyclerview
-
-    // Android lifecycle
-    implementation libs.lifecycle.extensions
-    implementation libs.lifecycle.viewmodel.ktx
-
-    // Navigation
-    implementation libs.navigation.fragment.ktx
-
-    // Work Manager
+    implementation libs.fragment.ktx
+    implementation libs.lifecycle.runtime.ktx
     implementation libs.work.runtime.ktx
-
-    //Material dependency
-    implementation libs.material
+    implementation libs.zxing.core
 
     testImplementation libs.junit
+
+    androidTestImplementation libs.test.runner
+    androidTestImplementation libs.test.junit
+    androidTestImplementation libs.test.uiautomator
 }

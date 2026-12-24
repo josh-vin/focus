@@ -62,10 +62,10 @@
                 android:textColor="?attr/primaryColor"
                 android:visibility="gone"
                 tools:ignore="RtlSymmetry"
-                tools:text="@string/rate_us_message"
+                tools:text="@string/admin_description"
                 tools:visibility="visible" />
 
-            <!-- Custom content supplies its own margins, see dialog_text_size.xml -->
+            <!-- Custom content supplies its own margins, see CodeDialog.kt -->
             <FrameLayout
                 android:id="@+id/contentContainer"
                 android:layout_width="match_parent"
@@ -80,20 +80,6 @@
         android:layout_marginTop="4dp"
         android:gravity="center_vertical"
         android:orientation="horizontal">
-
-        <TextView
-            android:id="@+id/tvNeutral"
-            style="@style/TextSmall"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:focusable="true"
-            android:includeFontPadding="false"
-            android:paddingVertical="8dp"
-            android:paddingEnd="8dp"
-            android:visibility="gone"
-            tools:ignore="RtlSymmetry"
-            tools:text="@string/not_working"
-            tools:visibility="visible" />
 
         <Space
             android:layout_width="0dp"
@@ -110,7 +96,7 @@
             android:includeFontPadding="false"
             android:padding="8dp"
             android:textSize="18sp"
-            tools:text="@string/okay" />
+            tools:text="@string/close" />
     </LinearLayout>
 
 </LinearLayout>

@@ -53,9 +53,29 @@
 
     </style>
 
-    <!-- Applied over AppTheme when bold font is enabled -->
-    <style name="BoldFontOverlay">
+    <!-- Applied over AppTheme, see Prefs.Font -->
+    <style name="FontRegular">
         <item name="mainFontFamily">sans-serif</item>
+    </style>
+
+    <style name="FontBold">
+        <item name="mainFontFamily">sans-serif-medium</item>
+    </style>
+
+    <style name="FontCondensed">
+        <item name="mainFontFamily">sans-serif-condensed</item>
+    </style>
+
+    <style name="FontSerif">
+        <item name="mainFontFamily">serif</item>
+    </style>
+
+    <style name="FontMonospace">
+        <item name="mainFontFamily">monospace</item>
+    </style>
+
+    <style name="FontCasual">
+        <item name="mainFontFamily">casual</item>
     </style>
 
     <style name="WindowAnimationTransition">
@@ -63,18 +83,8 @@
         <item name="android:windowExitAnimation">@android:anim/fade_out</item>
     </style>
 
-    <style name="AppSearchText" parent="Widget.AppCompat.SearchView">
-        <item name="android:maxLength">200</item>
-        <item name="android:textSize">@dimen/text_large</item>
-        <item name="android:textColor">?attr/primaryColor</item>
-        <item name="android:editTextColor">?attr/primaryColor</item>
-        <item name="android:textColorHint">?attr/primaryColor</item>
-        <item name="android:fontFamily">?attr/mainFontFamily</item>
-        <item name="android:inputType">textCapSentences|textNoSuggestions</item>
-        <item name="android:cursorVisible">false</item>
-    </style>
-
     <style name="TextDefault" parent="@android:style/TextAppearance.Large">
+        <item name="android:fontFamily">?attr/mainFontFamily</item>
         <item name="android:textColor">@drawable/text_colors_default</item>
         <item name="android:textColorHint">?attr/primaryColorTrans80</item>
         <item name="android:shadowColor">?attr/primaryTextShadowColor</item>
@@ -84,7 +94,6 @@
     </style>
 
     <style name="TextLarge" parent="TextDefault">
-        <item name="android:fontFamily">?attr/mainFontFamily</item>
         <item name="android:textSize">@dimen/text_large</item>
     </style>
 
