@@ -169,13 +169,12 @@ class FocusVpnService : VpnService() {
     }
 
     private fun loadFilter() = DnsFilter(
-        blocked = loadSet("blocklist.txt", 200_000),
-        allowed = loadSet("allowed_domains.txt", 16),
-        dohServers = loadSet("doh_servers.txt", 64),
+        blocked = DomainSet.fromHashes(assets.open("blocklist.bin").use { it.readBytes() }),
+        allowed = loadSet("allowed_domains.txt"),
+        dohServers = loadSet("doh_servers.txt"),
     )
 
-    private fun loadSet(asset: String, expected: Int) =
-        assets.open(asset).bufferedReader().useLines { DomainSet.parse(it, expected) }
+    private fun loadSet(asset: String) = assets.open(asset).bufferedReader().useLines { DomainSet.parse(it) }
 
     private fun showForeground() {
         val manager = getSystemService(NotificationManager::class.java)
