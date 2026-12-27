@@ -13,6 +13,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.lifecycle.lifecycleScope
 import io.jvinnce.focus.BuildConfig
+import io.jvinnce.focus.approvals.WaitGate
 import io.jvinnce.focus.core.Approval
 import io.jvinnce.focus.core.Approvals
 import io.jvinnce.focus.core.Phase
@@ -29,6 +30,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.Locale
+import java.util.concurrent.TimeUnit
 
 class SettingsFragment : Screen() {
     private val prefs by lazy { Prefs(requireContext()) }
@@ -71,6 +73,10 @@ class SettingsFragment : Screen() {
 
     private fun LinearLayout.buildActive() {
         val healthy = Requirement.entries.none { it.required && !it.isMet(requireContext()) }
+        if (state.activeSince == 0L) state.activeSince = System.currentTimeMillis()
+        val day = TimeUnit.MILLISECONDS.toDays(System.currentTimeMillis() - state.activeSince).coerceAtLeast(0) + 1
+        note("Day $day with Focus")
+        waitingRequest()
         row("Status", if (healthy) "Everything on" else "Needs attention") { open(StatusFragment()) }
         row("Phone settings") {
             // A fresh start, so it never reopens on a page the guard just closed
@@ -84,17 +90,52 @@ class SettingsFragment : Screen() {
         row("Allowed apps", "${state.allowedApps.size}") { open(AllowedAppsFragment()) }
         row("Allowed notifications", "${state.notificationApps.size}") { open(AllowedNotificationsFragment()) }
 
-        section("With a partner code")
+        section(if (state.hasPartner) "With a partner code" else "After a short wait")
         row("Open a blocked app for 15 minutes") { open(AppPickerFragment.create(AppPickerFragment.Mode.PASS)) }
         if (state.pause != null) row("Blocking is paused", "Resume now") {
             state.pause = null
             rebuild()
         } else row("Pause all blocking", onClick = ::choosePause)
-        row("Partner settings") {
-            askForCode("Change partner settings", Approval.ChangePartner) { open(PartnerFragment()) }
+        row("Turn off Focus") { loosen(Approval.TurnOff) }
+        row("Partner (optional)", if (state.hasPartner) "On" else "Off") { loosen(Approval.ChangePartner) }
+    }
+
+    private fun loosen(approval: Approval) = askToLoosen(approval, ::rebuild) { onApproved(approval) }
+
+    private fun onApproved(approval: Approval) {
+        when (approval) {
+            is Approval.ChangePartner -> open(PartnerFragment())
+            is Approval.TemporaryPass -> catalog.launch(approval.packageName)
+            else -> rebuild()
         }
-        row("Turn off Focus") {
-            askForCode("Turn off Focus, so it can be uninstalled", Approval.TurnOff, ::rebuild)
+    }
+
+    /** What the user asked for earlier, while there is no partner. */
+    private fun LinearLayout.waitingRequest() {
+        val approvals = Approvals(requireContext())
+        val (saved, value) = when (val wait = approvals.waitState()) {
+            is WaitGate.State.None -> return
+            is WaitGate.State.Waiting -> wait.approval to Approvals.durationText(wait.remainingMs)
+            is WaitGate.State.Ready -> wait.approval to "Ready"
+        }
+        val title = Approval.decode(saved)?.let(approvals::title) ?: return approvals.cancelWaiting()
+        section("You asked for this")
+        row(title, value) {
+            // The time has moved on since the page was drawn
+            val ready = approvals.waitState() is WaitGate.State.Ready
+            requireContext().createDialog(
+                title = title,
+                action = if (ready) "Yes, go ahead" else "Cancel it",
+                message = if (ready) "Do you still want this? If not, close this and it goes away by itself."
+                else "Changed your mind? Cancelling is always fine.",
+            ) {
+                if (ready) approvals.confirmWaited()?.let(::onApproved) ?: rebuild()
+                else {
+                    approvals.cancelWaiting()
+                    rebuild()
+                }
+                true
+            }.showRespectingStatusBar()
         }
     }
 
@@ -102,7 +143,7 @@ class SettingsFragment : Screen() {
         anchor, listOf(15, 30, 60, 120, 240, 480).map { minutes ->
             val ms = minutes * 60_000L
             Approvals.durationText(ms) to {
-                askForCode("Pause all blocking for ${Approvals.durationText(ms)}", Approval.PauseBlocking(ms), ::rebuild)
+                loosen(Approval.PauseBlocking(ms))
             }
         }
     )

@@ -1,8 +1,8 @@
 # Focus
 
-Focus is an Android launcher that turns a phone into a minimal one. The home screen is a short text list of approved apps, and everything else stays closed. Loosening anything takes a code from a partner, and the partner gets a message when it happens.
+Focus is an Android launcher for people who want more say over where their time goes. The home screen is a short text list of the apps you chose, and everything else stays closed. Changing your mind is always possible, but it takes a short wait, so it's a decision and not a reflex.
 
-It is meant for someone who wants this for themselves. It adds friction and accountability. It is not an unbreakable lock (see [Limits](#limits)).
+It is something you do for yourself. It adds friction. It is not an unbreakable lock (see [Limits](#limits)).
 
 It installs from an APK. It needs no root, no device owner and no factory reset. It runs on Android 8.0 and later.
 
@@ -13,29 +13,26 @@ It installs from an APK. It needs no root, no device owner and no factory reset.
 - **Notifications:** removed unless the app is on a separate notification list. Calls always come through.
 - **Website filter:** blocks ad, gambling, adult, fake news and social media domains with a local, DNS-only VPN.
 - **Guard:** closes the settings pages that would switch Focus off. The rest of Settings works as usual.
-- **Partner codes:** 6-digit codes from the partner's authenticator app. There is no server or account.
-- **Alerts:** a text message to the partner for every approved change, or a push through [ntfy](https://ntfy.sh) when a text can't be sent. The partner also hears about it when protection was off for more than 10 minutes.
+- **Waiting period:** adding an app, opening a blocked one or taking a break is asked for first and confirmed after a wait. Removing things is always free.
+- **Partner (optional):** someone you choose can confirm changes with a code instead of the wait, and gets a message when it happens. See [Adding a partner](#adding-a-partner).
 
 ## Setting up a phone
 
-Allow about 15 minutes, and have the partner there with their own phone.
+Allow about 10 minutes. You can stop at any page with **Finish later**, and continue by opening Focus from your apps.
 
 **Before you start**
 
-1. The partner installs Google Authenticator or another authenticator app, and [ntfy](https://ntfy.sh).
-2. Check that the date and time on both phones are set automatically. Codes depend on them.
-3. In Settings, set Private DNS to Automatic or Off if it uses a custom server.
-4. Install the apps the phone's owner will need. Installing one later takes a pass for the app store and then a code to allow the app.
+1. In Settings, set Private DNS to Automatic or Off if it uses a custom server.
+2. Install the apps you will need. Installing one later takes a wait to open the app store, and another to allow the app.
 
 **Install**
 
 1. Install [Obtainium](https://github.com/ImranR98/Obtainium), add `https://github.com/josh-vin/focus`, and install Focus from it. You can also download the APK from [Releases](https://github.com/josh-vin/focus/releases), but then you have to update by hand.
-2. Open Focus and follow the steps. Nothing is blocked until you tap **Turn on Focus** at the end.
+2. Open Focus and follow the steps. Your home screen changes just before the end, and nothing is blocked until you tap **Turn on Focus** on the last page.
 
 **Steps that need attention**
 
 - **Allow restricted settings** (Android 13 and later). Android refuses the accessibility permission for apps from outside a store. The option that lifts this appears only after it has refused once. So tap *Try once*, close the "Restricted setting" message, tap *Open App info*, then ⋮ and *Allow restricted settings*.
-- **Partner codes.** Hand the phone to the partner. Only they should scan the QR code, because a photo of it is as good as the partner. Focus blocks screenshots of that page.
 - **Allowed apps.** Easy to forget: messages, clock (alarms don't show their screen if the clock app is blocked), camera, maps, banking, and Obtainium.
 
 **Optional, on some phones**
@@ -45,25 +42,34 @@ Allow about 15 minutes, and have the partner there with their own phone.
 
 ## Daily use
 
-- Tap an app to open it. Hold it to move, rename or remove it. Removing never needs a code.
+- Tap an app to open it. Hold it to move, rename or remove it. Removing never has to wait.
 - Hold an empty spot to open Focus settings. Swipe down for notifications.
-- If Android switches something off, the home screen says "Focus needs attention". Tap it to turn that part back on. No code is needed.
+- If Android switches something off, the home screen says "Focus needs attention". Tap it to turn that part back on, with no wait.
 
-| With a partner code | What happens |
-| --- | --- |
-| Add an allowed app or a notification app | Stays until it is removed |
-| Open a blocked app | Works for 15 minutes |
-| Pause all blocking | For 15 minutes to 8 hours. The settings guard stays on |
-| Partner settings | Change the phone number or authenticator, or show the QR code again |
-| Turn off Focus | Everything stops, and Focus can be uninstalled |
+| Change | Wait | What happens |
+| --- | --- | --- |
+| Open a blocked app | 5 minutes | Works for 15 minutes |
+| Add an allowed app or a notification app | 15 minutes | Stays until it is removed |
+| Pause all blocking | 15 minutes | For 15 minutes to 8 hours. The settings guard stays on |
+| Add a partner | 15 minutes | Opens the partner page |
+| Turn off Focus | 1 hour | Everything stops, and Focus can be uninstalled |
 
-Each code works once. Five wrong codes lock code entry for 10 minutes. A restart ends a pass or a pause, and starts a lockout over.
+Ask for a change in Focus settings, come back after the wait, and confirm it there within 30 minutes. If you don't, it goes away by itself. There is one request at a time. A restart cancels a wait and ends a pass or a pause.
+
+## Adding a partner
+
+You don't need one. If you want someone to back you up, add them on the last page of setup or later in Focus settings, under **Partner (optional)**. They need to be there with their own phone for these steps:
+
+1. They install an authenticator app, such as Google Authenticator, scan the QR code, and read you the 6-digit code. Only they should scan it, because a photo of it is as good as the partner. Focus blocks screenshots of that page. Both phones need the right time.
+2. They enter their phone number to get texts, or subscribe in the [ntfy](https://ntfy.sh) app, which is also the backup when a text can't be sent.
+
+From then on, every change in the table takes their current code instead of the wait, and they get a message about it. They also hear about it when protection was off for more than 10 minutes. Each code works once, and five wrong codes lock code entry for 10 minutes. Changing or removing the partner takes a code too.
 
 ## Limits
 
 Someone determined can get around Focus. These work:
 
-- **Safe mode.** Android doesn't start installed apps there. The partner is alerted at the next normal start.
+- **Safe mode.** Android doesn't start installed apps there. A partner, if there is one, is alerted at the next normal start.
 - **adb from a computer,** if USB debugging was already on. The guard closes Developer options, so check that it's off before you finish.
 - **Clearing data from recovery, or a factory reset.** Focus and its alerts are gone.
 - **A second user or guest,** on phones that have them. Focus runs only for the user who installed it. Remove other users first.

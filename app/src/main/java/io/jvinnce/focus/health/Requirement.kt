@@ -15,6 +15,7 @@ import android.provider.Settings
 import androidx.core.app.NotificationManagerCompat
 import io.jvinnce.focus.R
 import io.jvinnce.focus.alerts.PartnerAlerts
+import io.jvinnce.focus.core.FocusState
 import io.jvinnce.focus.core.isDefaultHome
 import io.jvinnce.focus.guard.FocusAccessibilityService
 import io.jvinnce.focus.guard.FocusDeviceAdmin
@@ -98,6 +99,10 @@ enum class Requirement(
         /** A runtime permission: the screen asks for it itself. */
         override fun intent(context: Context): Intent? = null
     };
+
+    /** SMS only matters if there is a partner to text. */
+    fun isRelevant(context: Context): Boolean =
+        this != SMS || FocusState.get(context).run { hasPartner && partnerPhone.isNotBlank() }
 
     abstract fun isMet(context: Context): Boolean
     abstract fun intent(context: Context): Intent?

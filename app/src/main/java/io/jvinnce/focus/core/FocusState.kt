@@ -5,6 +5,7 @@ import android.content.SharedPreferences
 import android.util.Base64
 import androidx.core.content.edit
 import io.jvinnce.focus.approvals.CodeGate
+import io.jvinnce.focus.approvals.WaitGate
 import io.jvinnce.focus.guard.Repair
 import io.jvinnce.focus.health.Protection
 import io.jvinnce.focus.health.TamperTracker
@@ -16,7 +17,7 @@ enum class Phase {
     /** Everything is enforced. */
     ACTIVE,
 
-    /** Turned off with a partner code. */
+    /** Turned off on purpose, after a wait or with a partner code. */
     OFF,
 }
 
@@ -25,9 +26,9 @@ data class Pass(val packageName: String, val deadline: Deadline)
 
 /**
  * All of Focus's own state. Every component runs in one process, so this one instance is shared.
- * Setters that loosen anything are called only from setup or from [Approvals], after a code was checked.
+ * Setters that loosen anything are called only from setup or from [Approvals], after a wait or a partner code.
  */
-class FocusState private constructor(context: Context) : CodeGate.Store, TamperTracker.Store {
+class FocusState private constructor(context: Context) : CodeGate.Store, WaitGate.Store, TamperTracker.Store {
 
     private val prefs: SharedPreferences = context.getSharedPreferences("focus", Context.MODE_PRIVATE)
     val clock: Clock = AndroidClock(context)
@@ -36,9 +37,14 @@ class FocusState private constructor(context: Context) : CodeGate.Store, TamperT
         get() = Phase.entries.firstOrNull { it.name == prefs.getString("phase", null) } ?: Phase.SETUP
         set(value) = prefs.edit(commit = true) { putString("phase", value.name) }
 
-    var setupStep: Int
-        get() = prefs.getInt("setup_step", 0)
-        set(value) = prefs.edit { putInt("setup_step", value) }
+    var setupStep: SetupStep
+        get() = SetupStep.entries.firstOrNull { it.name == prefs.getString("setup_page", null) } ?: SetupStep.INTRO
+        set(value) = prefs.edit { putString("setup_page", value.name) }
+
+    /** When Focus was turned on, by the wall clock. 0 while it is off. Only shown, never relied on. */
+    var activeSince: Long
+        get() = prefs.getLong("active_since", 0)
+        set(value) = prefs.edit { putLong("active_since", value) }
 
     // ---- Lists ----
 
@@ -87,7 +93,10 @@ class FocusState private constructor(context: Context) : CodeGate.Store, TamperT
     fun isAppApproved(packageName: String) =
         packageName in allowedApps || pass?.packageName == packageName
 
-    // ---- Partner ----
+    // ---- Partner (optional) ----
+
+    /** With a partner, changes take their code. Without one, they take a wait. */
+    val hasPartner get() = secret != null
 
     /** The confirmed TOTP secret. Null until the partner has read back a valid code. */
     var secret: ByteArray?
@@ -95,6 +104,7 @@ class FocusState private constructor(context: Context) : CodeGate.Store, TamperT
         set(value) = prefs.edit(commit = true) {
             putString("totp_secret", value?.let { Base64.encodeToString(it, Base64.NO_WRAP) })
             remove("gate_last_step")
+            remove("wait_approval") // a wait must not carry over to or from a partner
         }
 
     var partnerPhone: String
@@ -104,6 +114,25 @@ class FocusState private constructor(context: Context) : CodeGate.Store, TamperT
     var ntfyTopic: String
         get() = prefs.getString("ntfy_topic", "").orEmpty()
         set(value) = prefs.edit { putString("ntfy_topic", value) }
+
+    fun removePartner() {
+        secret = null
+        partnerPhone = ""
+        ntfyTopic = ""
+    }
+
+    // ---- WaitGate.Store ----
+
+    override var waitRequest: WaitGate.Request?
+        get() {
+            val approval = prefs.getString("wait_approval", null) ?: return null
+            val readyAt = Deadline.parse(prefs.getString("wait_ready_at", null)) ?: return null
+            return WaitGate.Request(approval, readyAt)
+        }
+        set(value) = prefs.edit(commit = true) {
+            putString("wait_approval", value?.approval)
+            putString("wait_ready_at", value?.readyAt?.toString())
+        }
 
     // ---- CodeGate.Store ----
 

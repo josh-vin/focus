@@ -30,7 +30,7 @@ class AllowedNotificationsFragment : Screen() {
         for (app in apps) row(app.label) {
             requireContext().createDialog(
                 title = "Remove ${app.label}?", action = "Remove",
-                message = "Its notifications will be hidden. Adding it back needs a partner code.",
+                message = "Its notifications will be hidden. Adding it back takes ${howToLoosen(state)}.",
             ) {
                 state.notificationApps -= app.packageName
                 rebuild()
@@ -42,7 +42,7 @@ class AllowedNotificationsFragment : Screen() {
     }
 }
 
-/** Picks apps for something that needs a partner code. */
+/** Picks apps for something that loosens Focus. */
 class AppPickerFragment : Screen() {
     enum class Mode { ALLOW, NOTIFY, PASS }
 
@@ -79,20 +79,18 @@ class AppPickerFragment : Screen() {
     private fun confirmPicked() {
         val packages = picked.toList()
         if (packages.isEmpty()) return requireContext().showToast("Tick at least one app first")
-        val names = packages.joinToString(", ") { catalog.label(it) }
-        if (mode == Mode.NOTIFY)
-            return askForCode("Show notifications from $names", Approval.AddNotifications(packages), ::close)
+        if (mode == Mode.NOTIFY) return askToLoosen(Approval.AddNotifications(packages), ::close, ::close)
 
         // Phone and Settings can always be opened, so listing them on the home screen is free
         val system = SystemPackages(requireContext())
         if (packages.all(system::isFreeToAdd)) {
             state.allowedApps += packages
             close()
-        } else askForCode("Allow $names", Approval.AddApps(packages), ::close)
+        } else askToLoosen(Approval.AddApps(packages), ::close, ::close)
     }
 
     private fun confirmPass(app: AppEntry) =
-        askForCode("Open ${app.label} for 15 minutes", Approval.TemporaryPass(app.packageName)) {
+        askToLoosen(Approval.TemporaryPass(app.packageName), ::close) {
             close()
             catalog.launch(app.packageName)
         }
