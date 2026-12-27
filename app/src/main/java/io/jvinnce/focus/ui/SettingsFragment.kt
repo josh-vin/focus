@@ -115,7 +115,7 @@ class SettingsFragment : Screen() {
         val approvals = Approvals(requireContext())
         val (saved, value) = when (val wait = approvals.waitState()) {
             is WaitGate.State.None -> return
-            is WaitGate.State.Waiting -> wait.approval to Approvals.durationText(wait.remainingMs)
+            is WaitGate.State.Waiting -> wait.approval to "Ready in ${Approvals.durationText(wait.remainingMs)}"
             is WaitGate.State.Ready -> wait.approval to "Ready"
         }
         val title = Approval.decode(saved)?.let(approvals::title) ?: return approvals.cancelWaiting()
