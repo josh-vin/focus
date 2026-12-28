@@ -13,8 +13,10 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.lifecycle.lifecycleScope
 import io.jvinnce.focus.BuildConfig
+import io.jvinnce.focus.approvals.WaitGate
 import io.jvinnce.focus.core.Approval
 import io.jvinnce.focus.core.Approvals
+import io.jvinnce.focus.core.Encouragement
 import io.jvinnce.focus.core.Phase
 import io.jvinnce.focus.data.Constants
 import io.jvinnce.focus.data.Prefs
@@ -43,7 +45,8 @@ class SettingsFragment : Screen() {
         when (state.phase) {
             Phase.SETUP -> action("Finish setup") { open(SetupFragment()) }
             Phase.OFF -> {
-                paragraph("Focus is off. Nothing is blocked, and it can be uninstalled.")
+                paragraph(Encouragement.afterTurningOff(state.lastRunDays))
+                note("Nothing is blocked, and Focus can be uninstalled.")
                 action("Turn it back on") { open(SetupFragment()) }
                 action("Uninstall Focus") {
                     startActivity(Intent(Intent.ACTION_DELETE, Uri.parse("package:${requireContext().packageName}")))
@@ -71,6 +74,10 @@ class SettingsFragment : Screen() {
 
     private fun LinearLayout.buildActive() {
         val healthy = Requirement.entries.none { it.required && !it.isMet(requireContext()) }
+        if (state.activeSince == 0L) state.activeSince = System.currentTimeMillis()
+        note(Encouragement.progress(state.day, state.letGo))
+        row(state.reason.ifEmpty { "What matters to you" }, if (state.reason.isEmpty()) "Add" else "Edit") { editReason() }
+        waitingRequest()
         row("Status", if (healthy) "Everything on" else "Needs attention") { open(StatusFragment()) }
         row("Phone settings") {
             // A fresh start, so it never reopens on a page the guard just closed
@@ -84,25 +91,77 @@ class SettingsFragment : Screen() {
         row("Allowed apps", "${state.allowedApps.size}") { open(AllowedAppsFragment()) }
         row("Allowed notifications", "${state.notificationApps.size}") { open(AllowedNotificationsFragment()) }
 
-        section("With a partner code")
+        section(if (state.hasPartner) "With a partner code" else "After a short wait")
         row("Open a blocked app for 15 minutes") { open(AppPickerFragment.create(AppPickerFragment.Mode.PASS)) }
         if (state.pause != null) row("Blocking is paused", "Resume now") {
             state.pause = null
             rebuild()
         } else row("Pause all blocking", onClick = ::choosePause)
-        row("Partner settings") {
-            askForCode("Change partner settings", Approval.ChangePartner) { open(PartnerFragment()) }
+        row("Turn off Focus") { loosen(Approval.TurnOff) }
+        row("Partner (optional)", if (state.hasPartner) "On" else "Off") { loosen(Approval.ChangePartner) }
+    }
+
+    private fun loosen(approval: Approval) = askToLoosen(approval, ::rebuild) { onApproved(approval) }
+
+    private fun onApproved(approval: Approval) {
+        when (approval) {
+            is Approval.ChangePartner -> open(PartnerFragment())
+            is Approval.TemporaryPass -> catalog.launch(approval.packageName)
+            else -> rebuild()
         }
-        row("Turn off Focus") {
-            askForCode("Turn off Focus, so it can be uninstalled", Approval.TurnOff, ::rebuild)
+    }
+
+    /** What the user asked for earlier, while there is no partner. */
+    private fun LinearLayout.waitingRequest() {
+        val approvals = Approvals(requireContext())
+        val (saved, value) = when (val wait = approvals.waitState()) {
+            is WaitGate.State.None -> return
+            is WaitGate.State.Waiting -> wait.approval to "Ready in ${Approvals.durationText(wait.remainingMs)}"
+            is WaitGate.State.Ready -> wait.approval to "Ready"
         }
+        val approval = Approval.decode(saved) ?: return
+        val title = approvals.title(approval)
+        section("You asked for this")
+        row(title, value) {
+            // The time has moved on since the page was drawn
+            val ready = approvals.waitState() is WaitGate.State.Ready
+            requireContext().createDialog(
+                title = title,
+                action = if (ready) "Yes, go ahead" else "Let it go",
+                message = if (ready) "${encouragement(approval)}Do you still want this? If not, tap × and it goes away by itself."
+                else "Don't need it after all? You can let it go now.",
+            ) {
+                if (ready) approvals.confirmWaited()?.let(::onApproved) ?: rebuild()
+                else {
+                    approvals.cancelWaiting()
+                    requireContext().showToast("Nice. Back to what matters")
+                    rebuild()
+                }
+                true
+            }.showRespectingStatusBar()
+        }
+    }
+
+    private fun editReason() {
+        val context = requireContext()
+        var text = state.reason
+        val content = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+        content.reasonInput(text) { text = it }
+        context.createDialog(
+            title = "What matters to you", action = "Save", content = content,
+            message = "Focus shows this back to you when you're about to change something. It stays on this phone.",
+        ) {
+            state.reason = text
+            rebuild()
+            true
+        }.showRespectingStatusBar()
     }
 
     private fun choosePause(anchor: View) = menu(
         anchor, listOf(15, 30, 60, 120, 240, 480).map { minutes ->
             val ms = minutes * 60_000L
             Approvals.durationText(ms) to {
-                askForCode("Pause all blocking for ${Approvals.durationText(ms)}", Approval.PauseBlocking(ms), ::rebuild)
+                loosen(Approval.PauseBlocking(ms))
             }
         }
     )

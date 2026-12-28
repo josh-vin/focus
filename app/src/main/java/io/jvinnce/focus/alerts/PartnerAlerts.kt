@@ -27,7 +27,7 @@ import java.util.UUID
 import java.util.concurrent.TimeUnit
 
 /**
- * Tells the partner what happened: by SMS when possible, otherwise through ntfy.sh.
+ * Tells the partner, if there is one, what happened: by SMS when possible, otherwise through ntfy.sh.
  *
  * Every SMS also queues an ntfy message a few minutes out. A confirmed SMS cancels it and a failed one
  * sends it right away, so an alert is not lost if the SMS result never arrives.
@@ -40,6 +40,7 @@ object PartnerAlerts {
     fun send(context: Context, message: String, everyChannel: Boolean = false, phone: String? = null) {
         val app = context.applicationContext
         val state = FocusState.get(app)
+        if (!state.hasPartner) return
         val text = "Focus: $message"
         val id = UUID.randomUUID().toString()
         val number = phone ?: state.partnerPhone

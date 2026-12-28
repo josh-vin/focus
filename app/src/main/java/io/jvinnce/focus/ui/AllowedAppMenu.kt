@@ -9,7 +9,7 @@ import io.jvinnce.focus.data.Prefs
 import io.jvinnce.focus.helper.createDialog
 import io.jvinnce.focus.helper.showPopupMenu
 
-/** Move, rename or remove an allowed app. None of this needs a code. */
+/** Move, rename or remove an allowed app. None of this has to wait. */
 class AllowedAppMenu(
     private val context: Context,
     private val state: FocusState,
@@ -53,7 +53,7 @@ class AllowedAppMenu(
     private fun confirmRemove(app: AppEntry) {
         context.createDialog(
             title = "Remove ${app.label}?", action = "Remove",
-            message = "It will be blocked right away. Adding it back needs a partner code.",
+            message = "It will be blocked right away. Adding it back takes ${howToLoosen(state)}.",
         ) {
             state.allowedApps -= app.packageName
             onChanged()

@@ -1,4 +1,5 @@
-// Downloads the StevenBlack hosts file when the app is built and bundles it as assets/blocklist.txt.
+// Downloads the StevenBlack hosts file when the app is built and bundles it as
+// assets/blocklist.bin: one 64-bit hash per domain, which the app can load almost instantly.
 // Pin a commit with -PblocklistRef=<commit> for a repeatable build.
 
 abstract class BlocklistTask extends DefaultTask {
@@ -8,8 +9,27 @@ abstract class BlocklistTask extends DefaultTask {
     @OutputDirectory
     abstract DirectoryProperty getOutputDir()
 
-    @TaskAction
-    void run() {
+    /** The same as DomainSet.hashOf in the app. DomainSetTest checks the value for instagram.com too. */
+    static long hashOf(String domain) {
+        long hash = -0x340d631b7bdddcdbL
+        for (int i = domain.length() - 1; i >= 0; i--) hash = (hash ^ (long) domain.charAt(i)) * 0x100000001b3L
+        return hash
+    }
+
+    private Set<String> download() {
+        int attempts = 5
+        for (int attempt = 1; ; attempt++) {
+            try {
+                return read()
+            } catch (IOException e) {
+                if (attempt == attempts) throw e
+                logger.lifecycle("Blocklist download failed, trying again: ${e.message}")
+                sleep(attempt * 5_000L)
+            }
+        }
+    }
+
+    private Set<String> read() {
         def connection = new URL(url.get()).openConnection()
         connection.connectTimeout = 30_000
         connection.readTimeout = 60_000
@@ -23,12 +43,20 @@ abstract class BlocklistTask extends DefaultTask {
                 if (domain ==~ /([a-z0-9_-]+\.)+[a-z][a-z0-9-]*/) domains.add(domain)
             }
         }
+        return domains
+    }
+
+    @TaskAction
+    void run() {
+        def domains = download()
         // A changed format or a cut-off download must not produce an app that blocks nothing
         if (domains.size() < 100_000) throw new GradleException("Only ${domains.size()} domains in ${url.get()}")
         for (mustBlock in ['instagram.com', 'facebook.com', 'tiktok.com'])
             if (!domains.contains(mustBlock)) throw new GradleException("The social list seems to be missing: no $mustBlock")
-        def file = outputDir.file('blocklist.txt').get().asFile
-        file.setText(domains.join('\n') + '\n', 'UTF-8')
+        if (hashOf('instagram.com') != -3594799236722526008L) throw new GradleException('The hash no longer matches the app')
+        def directory = outputDir.get().asFile
+        directory.listFiles()?.each { it.delete() }
+        new File(directory, 'blocklist.bin').withDataOutputStream { out -> domains.each { out.writeLong(hashOf(it)) } }
         logger.lifecycle("Blocklist: ${domains.size()} domains")
     }
 }

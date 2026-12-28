@@ -21,8 +21,11 @@ import io.jvinnce.focus.approvals.CodeGate
 import io.jvinnce.focus.approvals.Totp
 import io.jvinnce.focus.core.Approval
 import io.jvinnce.focus.core.Approvals
+import io.jvinnce.focus.core.Deadline
 import io.jvinnce.focus.core.FocusState
 import io.jvinnce.focus.core.Phase
+import io.jvinnce.focus.core.SetupStep
+import io.jvinnce.focus.approvals.WaitGate
 import io.jvinnce.focus.dns.FocusVpnService
 import io.jvinnce.focus.guard.FocusAccessibilityService
 import io.jvinnce.focus.guard.FocusDeviceAdmin
@@ -119,6 +122,22 @@ class FocusDeviceTest {
         assertStays(contacts)
         openSettings(Settings.ACTION_VPN_SETTINGS)
         assertSentHome("VPN settings during a pause")
+    }
+
+    @Test
+    fun withoutAPartnerChangesTakeAWait() {
+        state.secret = null
+        val approvals = Approvals(context)
+        approvals.startWaiting(Approval.TemporaryPass(contacts))
+        assertEquals(null, approvals.confirmWaited())
+        launch(contacts)
+        assertSentHome("contacts during the wait")
+
+        state.waitRequest = WaitGate.Request(Approval.TemporaryPass(contacts).encode(), Deadline.after(0, state.clock))
+        SystemClock.sleep(10)
+        assertEquals(Approval.TemporaryPass(contacts), approvals.confirmWaited())
+        launch(contacts)
+        assertStays(contacts)
     }
 
     @Test
@@ -230,13 +249,25 @@ class FocusDeviceTest {
             SystemClock.sleep(1_000)
             screenshot(name)
         }
-        for (step in 0..14) {
+        for (step in SetupStep.entries) {
             state.setupStep = step
             instrumentation.runOnMainSync { activity.open(SetupFragment()) }
             SystemClock.sleep(700)
-            screenshot("setup-%02d".format(step))
+            screenshot("setup-%02d".format(step.ordinal))
         }
-        state.setupStep = 0
+        device.findObject(By.text("Finish later"))?.click()
+        SystemClock.sleep(1_000)
+        screenshot("finish-later")
+        device.pressBack()
+
+        state.secret = null
+        Approvals(context).startWaiting(Approval.PauseBlocking(900_000))
+        instrumentation.runOnMainSync { activity.open(SettingsFragment()) }
+        SystemClock.sleep(1_000)
+        screenshot("settings-waiting")
+        val shown = FocusDeviceAdmin().onDisableRequested(context, Intent()).toString()
+        assertTrue(shown, shown.contains("matters most to you") && !shown.contains("artner"))
+        state.setupStep = SetupStep.INTRO
     }
 
     // ---- Helpers ----

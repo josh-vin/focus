@@ -71,4 +71,17 @@ class DomainSetTest {
         )) assertTrue(name, doh.covers(name))
         for (name in listOf("google.com", "cloudflare.com", "www.opendns.com")) assertFalse(name, doh.covers(name))
     }
+
+    @Test
+    fun hashesFromTheBuildMatchTheSameDomains() {
+        // blocklist.gradle checks its own hash against this value
+        assertEquals(-3594799236722526008L, DomainSet.hashOf("instagram.com"))
+        val names = listOf("instagram.com", "ads.example.org")
+        val bytes = java.nio.ByteBuffer.allocate(16).apply { names.forEach { putLong(DomainSet.hashOf(it)) } }.array()
+        val set = DomainSet.fromHashes(bytes)
+        assertEquals(2, set.size)
+        assertTrue(set.covers("www.Instagram.com"))
+        assertTrue(set.covers("ads.example.org"))
+        assertFalse(set.covers("example.org"))
+    }
 }

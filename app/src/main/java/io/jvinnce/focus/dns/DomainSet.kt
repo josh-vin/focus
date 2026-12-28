@@ -1,5 +1,7 @@
 package io.jvinnce.focus.dns
 
+import java.nio.ByteBuffer
+
 /**
  * A set of domains where each entry also covers its subdomains.
  *
@@ -15,10 +17,7 @@ class DomainSet(expected: Int = 16) {
         private set
 
     fun add(domain: String) {
-        if (domain.isEmpty()) return
-        var hash = SEED
-        for (i in domain.indices.reversed()) hash = mix(hash, domain[i])
-        addHash(hash)
+        if (domain.isNotEmpty()) addHash(hashOf(domain))
     }
 
     /** True if [domain] or any parent of it is in the set. */
@@ -30,11 +29,6 @@ class DomainSet(expected: Int = 16) {
             hash = mix(hash, domain[i])
         }
         return domain.isNotEmpty() && containsHash(hash)
-    }
-
-    private fun mix(hash: Long, char: Char): Long {
-        val lower = if (char in 'A'..'Z') char + 32 else char
-        return (hash xor lower.code.toLong()) * PRIME // FNV-1a
     }
 
     private fun addHash(hash: Long) {
@@ -68,6 +62,29 @@ class DomainSet(expected: Int = 16) {
     companion object {
         private const val SEED = -0x340d631b7bdddcdbL
         private const val PRIME = 0x100000001b3L
+
+        /** app/blocklist.gradle computes the same hash. Change both together. */
+        fun hashOf(domain: String): Long {
+            var hash = SEED
+            for (i in domain.indices.reversed()) hash = mix(hash, domain[i])
+            return hash
+        }
+
+        private fun mix(hash: Long, char: Char): Long {
+            val lower = if (char in 'A'..'Z') char + 32 else char
+            return (hash xor lower.code.toLong()) * PRIME // FNV-1a
+        }
+
+        /**
+         * Reads hashes prepared at build time. Hashing 180,000 names on the phone can take over ten seconds
+         * right after a restart, and nothing is filtered until it is done.
+         */
+        fun fromHashes(bytes: ByteArray): DomainSet {
+            val hashes = ByteBuffer.wrap(bytes).asLongBuffer()
+            val set = DomainSet(hashes.remaining())
+            while (hashes.hasRemaining()) set.addHash(hashes.get())
+            return set
+        }
 
         private fun tableSizeFor(expected: Int): Int {
             var size = 32

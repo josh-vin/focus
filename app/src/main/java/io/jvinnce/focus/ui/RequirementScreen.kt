@@ -41,9 +41,10 @@ class StatusFragment : RequirementScreen() {
         if (state.isGuarding && Requirement.VPN.isMet(context)) FocusVpnService.start(context)
 
         heading("Status")
-        val missing = Requirement.entries.filterNot { it.isMet(context) }
+        val requirements = Requirement.entries.filter { it.isRelevant(context) }
+        val missing = requirements.filterNot { it.isMet(context) }
         note(if (missing.isEmpty()) "Everything is on." else "Tap an item that is off to switch it back on.")
-        for (requirement in Requirement.entries) {
+        for (requirement in requirements) {
             val met = requirement.isMet(context)
             row(requirement.title, if (met) "On" else "Off") { turnOn(requirement) }
         }
@@ -51,6 +52,6 @@ class StatusFragment : RequirementScreen() {
             "Private DNS is set to a custom server, which goes around the website filter. " +
                     "Set it to Automatic or Off in Settings, under Network and internet."
         )
-        if (state.isGuarding) note("If protection stays off for more than 10 minutes, your partner gets an alert.")
+        if (state.isGuarding && state.hasPartner) note("If protection stays off for more than 10 minutes, your partner gets an alert.")
     }
 }
