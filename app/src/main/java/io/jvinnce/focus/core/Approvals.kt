@@ -79,7 +79,7 @@ class Approvals(private val context: Context) {
         if (!state.hasPartner) waits.start(approval.encode(), approval.waitMs)
     }
 
-    fun cancelWaiting() = waits.cancel()
+    fun cancelWaiting() = waits.letGo()
 
     /** Carries out the request whose wait is over, and returns it. */
     fun confirmWaited(): Approval? {
@@ -114,6 +114,7 @@ class Approvals(private val context: Context) {
                 state.phase = Phase.OFF
                 state.pass = null
                 state.pause = null
+                state.lastRunDays = state.day
                 state.activeSince = 0
                 FocusDeviceAdmin.deactivate(context)
                 FocusVpnService.stop(context)

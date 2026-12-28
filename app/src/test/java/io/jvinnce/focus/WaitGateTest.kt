@@ -10,6 +10,7 @@ import org.junit.Test
 class WaitGateTest {
     private val store = object : WaitGate.Store {
         override var waitRequest: WaitGate.Request? = null
+        override var letGo = 0
     }
     private val clock = FakeClock()
     private val gate = WaitGate(store, clock)
@@ -39,6 +40,19 @@ class WaitGateTest {
         clock.reboot()
         clock.advance(10 * 60_000)
         assertEquals(State.None, gate.state())
+        assertEquals(0, store.letGo)
+    }
+
+    @Test
+    fun countsOnlyRequestsTheUserDecidedAgainst() {
+        gate.letGo()
+        assertEquals(0, store.letGo)
+        gate.start("a", 60_000)
+        gate.letGo()
+        gate.start("b", 60_000)
+        clock.advance(60_000)
+        gate.take()
+        assertEquals(1, store.letGo)
     }
 
     @Test
@@ -47,6 +61,7 @@ class WaitGateTest {
         clock.advance(60_000 + WaitGate.CONFIRM_MS)
         assertNull(gate.take())
         assertNull(store.waitRequest)
+        assertEquals(1, store.letGo)
     }
 
     @Test

@@ -13,6 +13,9 @@ class WaitGate(private val store: Store, private val clock: Clock) {
 
     interface Store {
         var waitRequest: Request?
+
+        /** How often the user asked for something and then decided against it. */
+        var letGo: Int
     }
 
     data class Request(val approval: String, val readyAt: Deadline)
@@ -27,15 +30,22 @@ class WaitGate(private val store: Store, private val clock: Clock) {
         store.waitRequest = Request(approval, Deadline.after(waitMs, clock))
     }
 
-    fun cancel() {
+    /** The user changed their mind, by saying so or by never confirming. */
+    fun letGo() {
+        if (store.waitRequest == null) return
         store.waitRequest = null
+        store.letGo++
     }
 
     fun state(): State {
         val request = store.waitRequest ?: return State.None
         val remaining = request.readyAt.elapsed - clock.elapsed()
-        if (request.readyAt.boot != clock.bootCount() || remaining <= -CONFIRM_MS) {
-            cancel()
+        if (request.readyAt.boot != clock.bootCount()) {
+            store.waitRequest = null
+            return State.None
+        }
+        if (remaining <= -CONFIRM_MS) {
+            letGo()
             return State.None
         }
         return if (remaining > 0) State.Waiting(request.approval, remaining) else State.Ready(request.approval)
@@ -43,7 +53,7 @@ class WaitGate(private val store: Store, private val clock: Clock) {
 
     /** The request if its wait is over. It can be taken once. */
     @Synchronized
-    fun take(): String? = (state() as? State.Ready)?.approval?.also { cancel() }
+    fun take(): String? = (state() as? State.Ready)?.approval?.also { store.waitRequest = null }
 
     companion object {
         /** How long a finished wait can still be confirmed. */

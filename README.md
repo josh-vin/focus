@@ -14,6 +14,7 @@ It installs from an APK. It needs no root, no device owner and no factory reset.
 - **Website filter:** blocks ad, gambling, adult, fake news and social media domains with a local, DNS-only VPN.
 - **Guard:** closes the settings pages that would switch Focus off. The rest of Settings works as usual.
 - **Waiting period:** adding an app, opening a blocked one or taking a break is asked for first and confirmed after a wait. Removing things is always free.
+- **Encouragement:** you can write down what matters to you. Focus shows your own words back when you are about to change something, along with how many days you have been at it. This stays on the phone.
 - **Partner (optional):** someone you choose can confirm changes with a code instead of the wait, and gets a message when it happens. See [Adding a partner](#adding-a-partner).
 
 ## Setting up a phone

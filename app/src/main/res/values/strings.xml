@@ -6,10 +6,10 @@
          Change them together with the markers in GuardRules.kt. -->
     <string name="accessibility_service_description">Focus reads which app is open, and goes back to the home screen when it is not on your list. It also keeps the settings that would switch Focus off closed. What it reads stays on this phone.</string>
     <string name="admin_description">Focus uses this so it cannot be uninstalled on impulse. It can also lock the screen. It cannot erase anything.</string>
-    <string name="admin_disable_warning">Without this, Focus can be uninstalled on impulse.</string>
+    <string name="admin_disable_idle">Focus isn\'t on right now, so nothing changes on your phone. You\'re welcome back any time.</string>
 
     <string name="not_on_your_list">Not on your list</string>
-    <string name="guarded_page">This page stays closed while Focus is on</string>
+    <string name="guarded_page">Closed while Focus is on</string>
 
     <string name="vpn_channel">Website filter</string>
     <string name="vpn_notification">Website filter is on</string>

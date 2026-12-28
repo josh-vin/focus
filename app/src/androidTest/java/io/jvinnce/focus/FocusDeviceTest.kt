@@ -265,6 +265,8 @@ class FocusDeviceTest {
         instrumentation.runOnMainSync { activity.open(SettingsFragment()) }
         SystemClock.sleep(1_000)
         screenshot("settings-waiting")
+        val shown = FocusDeviceAdmin().onDisableRequested(context, Intent()).toString()
+        assertTrue(shown, shown.contains("matters most to you") && !shown.contains("artner"))
         state.setupStep = SetupStep.INTRO
     }
 

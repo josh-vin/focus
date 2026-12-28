@@ -1,11 +1,13 @@
 package io.jvinnce.focus.ui
 
+import android.text.InputFilter
 import android.text.InputType
 import android.widget.LinearLayout
 import io.jvinnce.focus.approvals.CodeGate
 import io.jvinnce.focus.approvals.WaitGate
 import io.jvinnce.focus.core.Approval
 import io.jvinnce.focus.core.Approvals
+import io.jvinnce.focus.core.Encouragement
 import io.jvinnce.focus.core.FocusState
 import io.jvinnce.focus.helper.createDialog
 import io.jvinnce.focus.helper.dpToPx
@@ -27,7 +29,8 @@ private fun Screen.askToWait(approval: Approval, onWaiting: () -> Unit) {
     val replaces = if (approvals.waitState() == WaitGate.State.None) "" else "\n\nThis replaces what you're waiting for now."
     context.createDialog(
         title = "Give it $wait", action = "Start the wait",
-        message = "${approvals.title(approval)}\n\nIf you still want this in $wait, confirm it in Focus settings. " +
+        message = "${approvals.title(approval)}\n\n${encouragement(approval)}" +
+                "If you still want this in $wait, confirm it in Focus settings. " +
                 "If not, do nothing. A restart cancels the wait.$replaces",
     ) {
         approvals.startWaiting(approval)
@@ -36,6 +39,18 @@ private fun Screen.askToWait(approval: Approval, onWaiting: () -> Unit) {
         true
     }.showRespectingStatusBar()
 }
+
+/** Ends in a blank line, or is empty when there is nothing of the user's own to repeat. */
+fun Screen.encouragement(approval: Approval): String {
+    val state = FocusState.get(requireContext())
+    val text = if (approval == Approval.TurnOff) Encouragement.beforeLeaving(state.reason, state.day)
+    else Encouragement.reminder(state.reason)
+    return text?.let { "$it\n\n" }.orEmpty()
+}
+
+fun LinearLayout.reasonInput(value: String, onChange: (String) -> Unit) = input(
+    "For example: time with my family", value, InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES, onChange
+).apply { filters = arrayOf(InputFilter.LengthFilter(FocusState.REASON_LENGTH)) }
 
 private fun Screen.askForCode(approval: Approval, onApproved: () -> Unit) {
     val context = requireContext()

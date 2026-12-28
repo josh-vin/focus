@@ -6,6 +6,7 @@ package io.jvinnce.focus.core
  */
 enum class SetupStep {
     INTRO,
+    REASON,
     RESTRICTED,
     ACCESSIBILITY,
     ADMIN,

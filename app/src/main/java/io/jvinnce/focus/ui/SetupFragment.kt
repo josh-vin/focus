@@ -51,6 +51,7 @@ class SetupFragment : RequirementScreen() {
         note("Step ${steps.indexOf(current) + 1} of ${steps.size}")
         when (current) {
             SetupStep.INTRO -> intro()
+            SetupStep.REASON -> reason()
             SetupStep.RESTRICTED -> restricted()
             SetupStep.ACCESSIBILITY -> requirement(
                 "App blocking",
@@ -147,6 +148,15 @@ class SetupFragment : RequirementScreen() {
             "You can do all of this on your own. If you'd like a partner to back you up, you can add one on the last page " +
                     "or later. Only that part needs them there, with their phone."
         )
+    }
+
+    private fun LinearLayout.reason() {
+        heading("What matters to you?")
+        paragraph(
+            "What would you like more time or attention for? Focus shows your words back to you when you're about to " +
+                    "change something. They stay on this phone.\n\nYou can leave this empty, or change it later."
+        )
+        reasonInput(state.reason) { state.reason = it }
     }
 
     private fun LinearLayout.restricted() {

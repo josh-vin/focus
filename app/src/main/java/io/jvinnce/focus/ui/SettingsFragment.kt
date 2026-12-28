@@ -16,6 +16,7 @@ import io.jvinnce.focus.BuildConfig
 import io.jvinnce.focus.approvals.WaitGate
 import io.jvinnce.focus.core.Approval
 import io.jvinnce.focus.core.Approvals
+import io.jvinnce.focus.core.Encouragement
 import io.jvinnce.focus.core.Phase
 import io.jvinnce.focus.data.Constants
 import io.jvinnce.focus.data.Prefs
@@ -30,7 +31,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.Locale
-import java.util.concurrent.TimeUnit
 
 class SettingsFragment : Screen() {
     private val prefs by lazy { Prefs(requireContext()) }
@@ -45,7 +45,8 @@ class SettingsFragment : Screen() {
         when (state.phase) {
             Phase.SETUP -> action("Finish setup") { open(SetupFragment()) }
             Phase.OFF -> {
-                paragraph("Focus is off. Nothing is blocked, and it can be uninstalled.")
+                paragraph(Encouragement.afterTurningOff(state.lastRunDays))
+                note("Nothing is blocked, and Focus can be uninstalled.")
                 action("Turn it back on") { open(SetupFragment()) }
                 action("Uninstall Focus") {
                     startActivity(Intent(Intent.ACTION_DELETE, Uri.parse("package:${requireContext().packageName}")))
@@ -74,8 +75,8 @@ class SettingsFragment : Screen() {
     private fun LinearLayout.buildActive() {
         val healthy = Requirement.entries.none { it.required && !it.isMet(requireContext()) }
         if (state.activeSince == 0L) state.activeSince = System.currentTimeMillis()
-        val day = TimeUnit.MILLISECONDS.toDays(System.currentTimeMillis() - state.activeSince).coerceAtLeast(0) + 1
-        note("Day $day with Focus")
+        note(Encouragement.progress(state.day, state.letGo))
+        row(state.reason.ifEmpty { "What matters to you" }, if (state.reason.isEmpty()) "Add" else "Edit") { editReason() }
         waitingRequest()
         row("Status", if (healthy) "Everything on" else "Needs attention") { open(StatusFragment()) }
         row("Phone settings") {
@@ -118,25 +119,42 @@ class SettingsFragment : Screen() {
             is WaitGate.State.Waiting -> wait.approval to "Ready in ${Approvals.durationText(wait.remainingMs)}"
             is WaitGate.State.Ready -> wait.approval to "Ready"
         }
-        val title = Approval.decode(saved)?.let(approvals::title) ?: return approvals.cancelWaiting()
+        val approval = Approval.decode(saved) ?: return
+        val title = approvals.title(approval)
         section("You asked for this")
         row(title, value) {
             // The time has moved on since the page was drawn
             val ready = approvals.waitState() is WaitGate.State.Ready
             requireContext().createDialog(
                 title = title,
-                action = if (ready) "Yes, go ahead" else "Cancel it",
-                message = if (ready) "Do you still want this? If not, close this and it goes away by itself."
-                else "Changed your mind? Cancelling is always fine.",
+                action = if (ready) "Yes, go ahead" else "Let it go",
+                message = if (ready) "${encouragement(approval)}Do you still want this? If not, tap × and it goes away by itself."
+                else "Don't need it after all? You can let it go now.",
             ) {
                 if (ready) approvals.confirmWaited()?.let(::onApproved) ?: rebuild()
                 else {
                     approvals.cancelWaiting()
+                    requireContext().showToast("Nice. Back to what matters")
                     rebuild()
                 }
                 true
             }.showRespectingStatusBar()
         }
+    }
+
+    private fun editReason() {
+        val context = requireContext()
+        var text = state.reason
+        val content = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+        content.reasonInput(text) { text = it }
+        context.createDialog(
+            title = "What matters to you", action = "Save", content = content,
+            message = "Focus shows this back to you when you're about to change something. It stays on this phone.",
+        ) {
+            state.reason = text
+            rebuild()
+            true
+        }.showRespectingStatusBar()
     }
 
     private fun choosePause(anchor: View) = menu(

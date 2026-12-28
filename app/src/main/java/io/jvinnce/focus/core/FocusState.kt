@@ -46,6 +46,18 @@ class FocusState private constructor(context: Context) : CodeGate.Store, WaitGat
         get() = prefs.getLong("active_since", 0)
         set(value) = prefs.edit { putLong("active_since", value) }
 
+    /** Day count of the last run, shown after turning off. */
+    var lastRunDays: Int
+        get() = prefs.getInt("last_run_days", 0)
+        set(value) = prefs.edit { putInt("last_run_days", value) }
+
+    /** What matters to the user, in their own words. May be empty. */
+    var reason: String
+        get() = prefs.getString("reason", "").orEmpty()
+        set(value) = prefs.edit { putString("reason", value.trim().take(REASON_LENGTH)) }
+
+    val day get() = Encouragement.day(activeSince, clock.wall())
+
     // ---- Lists ----
 
     /** Allowed packages in home screen order. */
@@ -134,6 +146,10 @@ class FocusState private constructor(context: Context) : CodeGate.Store, WaitGat
             putString("wait_ready_at", value?.readyAt?.toString())
         }
 
+    override var letGo: Int
+        get() = prefs.getInt("let_go", 0)
+        set(value) = prefs.edit { putInt("let_go", value) }
+
     // ---- CodeGate.Store ----
 
     override var gateFailures: Int
@@ -168,6 +184,7 @@ class FocusState private constructor(context: Context) : CodeGate.Store, WaitGat
         prefs.edit { putString("off_${protection.name}", off?.let { "${it.ms}:${it.alerted}" }) }
 
     companion object {
+        const val REASON_LENGTH = 120
         private const val REPAIR_MS = 3 * 60_000L
 
         @Volatile
